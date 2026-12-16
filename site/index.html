@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="de-AT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ISS über Dornbirn · Live-Tracking</title>
+  <meta name="description" content="Wo die Internationale Raumstation gerade ist und wann sie über Dornbirn zu sehen ist: live, mit Himmelsrichtung, Höhe und Helligkeit.">
+  <meta name="theme-color" content="#03050A">
+  <meta property="og:title" content="ISS über Dornbirn">
+  <meta property="og:description" content="Live-Position der ISS und die nächsten sichtbaren Überflüge über Dornbirn.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23123A6B'/%3E%3Cpath d='M6 20c4-6 9-9 18-10' stroke='%23fff' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='20' cy='11' r='5' fill='%2303050A'/%3E%3Ccircle cx='20' cy='11' r='3.4' fill='%23FFE27A'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Icons, used with <svg><use href="#i-…"/></svg> -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="currentColor"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.5" fill="currentColor"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 13v5M9.5 15.5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  </svg>
+
+  <header class="hero" id="hero">
+    <canvas id="globe" role="img" aria-label="Globus mit der aktuellen Position der ISS, ihrer Bahn und der Nachtseite der Erde"></canvas>
+
+    <div class="hud">
+      <div class="hud-main">
+        <div class="panel">
+          <span class="label">ISS über</span>
+          <h1 id="where">…</h1>
+          <p class="second" id="tele">Bahndaten werden geladen</p>
+        </div>
+        <div class="pill" id="pill" hidden>
+          <svg class="ic"><use href="#i-eye"/></svg>
+          <span id="pill-text"></span>
+        </div>
+      </div>
+
+      <nav class="hud-tools" aria-label="Globus">
+        <div class="seg" role="group" aria-label="Globus zentrieren auf">
+          <button type="button" class="seg-btn" data-follow="iss" aria-pressed="true"><svg class="ic"><use href="#i-target"/></svg><span>ISS</span></button>
+          <button type="button" class="seg-btn" data-follow="home" aria-pressed="false"><svg class="ic"><use href="#i-pin"/></svg><span class="home-name">Dornbirn</span></button>
+        </div>
+        <div class="clock panel" aria-live="off">
+          <span class="label">MEZ</span>
+          <span id="clock" class="mono">--:--:--</span>
+        </div>
+      </nav>
+
+      <div class="lap panel" id="lap">
+        <div class="lap-row">
+          <span class="second">Diese Erdumrundung</span>
+          <span class="second">noch</span>
+          <span class="mono strong" id="lap-left">--:--</span>
+        </div>
+        <div class="bar" role="progressbar" aria-label="Fortschritt der aktuellen Erdumrundung" aria-valuemin="0" aria-valuemax="100" id="lap-bar"><i id="lap-fill"></i></div>
+      </div>
+    </div>
+    <p class="drag-hint" id="drag-hint">Ziehen zum Drehen</p>
+  </header>
+
+  <main>
+    <section class="tiles" aria-label="Live-Werte">
+      <div class="box"><span class="second">Höhe</span><strong id="t-alt">–</strong></div>
+      <div class="box"><span class="second">Tempo</span><strong id="t-speed">–</strong></div>
+      <div class="box"><span class="second">Abstand zu <span class="home-name">Dornbirn</span></span><strong id="t-dist">–</strong></div>
+      <div class="box"><span class="second">Von <span class="home-name">Dornbirn</span> aus</span><strong id="t-sky">–</strong></div>
+    </section>
+
+    <div class="grid">
+      <section class="card next" id="next" aria-labelledby="next-title">
+        <div class="next-text">
+          <span class="label" id="next-kicker">Nächster sichtbarer Überflug</span>
+          <h2 id="next-title">Wird berechnet …</h2>
+          <p class="countdown" id="next-count" hidden><span id="next-count-pre">in</span> <span class="mono" id="next-count-val">--:--:--</span></p>
+          <p class="look" id="next-look"></p>
+          <dl class="facts" id="next-facts"></dl>
+          <div class="actions" id="next-actions"></div>
+        </div>
+        <figure class="radar-wrap">
+          <svg id="radar" viewBox="0 0 200 200" role="img" aria-label="Himmel über Dornbirn mit der Bahn der ISS"></svg>
+          <figcaption class="second">Himmel über <span class="home-name">Dornbirn</span> · Mitte = senkrecht oben</figcaption>
+        </figure>
+      </section>
+
+      <section class="card passes" aria-labelledby="passes-title">
+        <div class="passes-head">
+          <h2 id="passes-title">Überflüge über <span class="home-name">Dornbirn</span></h2>
+          <div class="seg" role="tablist" aria-label="Welche Überflüge">
+            <button type="button" class="seg-btn" role="tab" data-filter="visible" aria-selected="true">Sichtbar</button>
+            <button type="button" class="seg-btn" role="tab" data-filter="all" aria-selected="false">Alle</button>
+          </div>
+        </div>
+        <p class="second small" id="passes-note">Sichtbar heißt: mindestens 10° über dem Horizont, von der Sonne beleuchtet, während der Himmel dunkel ist.</p>
+        <ol class="pass-list" id="pass-list"></ol>
+      </section>
+    </div>
+
+    <footer>
+      <p id="source">Bahndaten werden geladen …</p>
+      <p>Position und Überflüge werden im Browser aus den aktuellen Bahnelementen der ISS (TLE, NORAD 25544) mit dem SGP4-Modell berechnet. Zeiten in Mitteleuropäischer Zeit. Helligkeit ist ein Schätzwert.
+        Standort: <span id="home-coords"></span> · anderer Ort per <code>?lat=…&amp;lon=…&amp;name=…</code></p>
+      <p>Karte: Natural Earth · Bibliotheken: satellite.js, d3-geo, topojson</p>
+    </footer>
+  </main>
+
+  <script src="vendor/satellite.min.js"></script>
+  <script src="vendor/d3-array.min.js"></script>
+  <script src="vendor/d3-geo.min.js"></script>
+  <script src="vendor/topojson-client.min.js"></script>
+  <script src="orbit.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

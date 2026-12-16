@@ -1,0 +1,72 @@
+# Builds and deploys the site in site/ to GitHub Pages.
+# Every 6 hours it fetches fresh ISS orbit data (TLE) into the site, so the page works
+# even when the live sources cannot be reached from the visitor's browser.
+name: GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Test orbit and pass calculation
+        run: node --test
+
+      - name: Fetch current ISS orbit (TLE)
+        shell: bash
+        run: |
+          set -uo pipefail
+          L1=""; L2=""; SRC=""
+          if T=$(curl -fsSL --retry 3 --max-time 30 "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE"); then
+            L1=$(printf '%s\n' "$T" | tr -d '\r' | grep -m1 '^1 25544' || true)
+            L2=$(printf '%s\n' "$T" | tr -d '\r' | grep -m1 '^2 25544' || true)
+            SRC="CelesTrak"
+          fi
+          if [ -z "$L1" ] || [ -z "$L2" ]; then
+            if J=$(curl -fsSL --retry 3 --max-time 30 "https://api.wheretheiss.at/v1/satellites/25544/tles?format=json"); then
+              L1=$(jq -r '.line1 // empty' <<<"$J"); L2=$(jq -r '.line2 // empty' <<<"$J"); SRC="wheretheiss.at"
+            fi
+          fi
+          if [ -n "$L1" ] && [ -n "$L2" ]; then
+            jq -n --arg l1 "$L1" --arg l2 "$L2" --arg src "$SRC" --arg at "$(date -u +%FT%TZ)" \
+              '{line1: $l1, line2: $l2, source: $src, fetched: $at}' > site/data/iss-tle.json
+            cat site/data/iss-tle.json
+          else
+            echo "::warning::No TLE source reachable; the page will rely on the live sources in the browser."
+          fi
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
